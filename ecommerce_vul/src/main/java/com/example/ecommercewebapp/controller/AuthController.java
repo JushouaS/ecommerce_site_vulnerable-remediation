@@ -67,7 +67,7 @@ public class AuthController {
         String sql = "SELECT id, username, role, name, lastname FROM users " +
                 "WHERE username = ? AND password = ?";
 
-        List> rows;
+        List<Map<String, Object>> rows;
         try {
             rows = jdbcTemplate.queryForList(sql, username, password);
         } catch (Exception e) {

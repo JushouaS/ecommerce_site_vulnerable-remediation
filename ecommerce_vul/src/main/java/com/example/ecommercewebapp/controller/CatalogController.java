@@ -38,7 +38,7 @@ public class CatalogController {
         String sql = "SELECT id, product_name, expiration_date, voucher_discount, " +
                 "no_of_quantity, product_price, image_url FROM products WHERE id = ?";
 
-        List> rows;
+        List<Map<String, Object>> rows;
         try {
             rows = jdbcTemplate.queryForList(sql, productId);
         } catch (Exception e) {

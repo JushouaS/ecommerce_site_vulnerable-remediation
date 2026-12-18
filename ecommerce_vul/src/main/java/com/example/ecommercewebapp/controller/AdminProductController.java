@@ -11,6 +11,8 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Locale;
+import java.util.Set;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -57,17 +59,27 @@ public class AdminProductController {
                 ? BigDecimal.ZERO : new BigDecimal(voucherDiscount.trim());
 
         if (imageFile != null && !imageFile.isEmpty()) {
-            Path uploadDir = Paths.get(UPLOAD_DIR);
-            Files.createDirectories(uploadDir);
+            Path uploadRoot = Paths.get(UPLOAD_DIR).toAbsolutePath().normalize();
+            Files.createDirectories(uploadRoot);
 
-            // No sanitization: "../../foo.html" in the filename escapes the
-            // uploads directory; no extension allowlist either.
             String rawName = imageFile.getOriginalFilename();
-            Path target = Paths.get(UPLOAD_DIR, rawName);
-            Files.createDirectories(target.getParent());
-            imageFile.transferTo(target.toFile());
+            String safeName = (rawName == null) ? "" : Paths.get(rawName).getFileName().toString();
+            safeName = safeName.replaceAll("[^A-Za-z0-9._-]", "_");
 
-            finalImageUrl = "/uploads/" + rawName;
+            int dotIdx = safeName.lastIndexOf('.');
+            String ext = (dotIdx >= 0) ? safeName.substring(dotIdx).toLowerCase(Locale.ROOT) : "";
+            Set<String> allowedExts = Set.of(".png", ".jpg", ".jpeg", ".webp");
+            if (safeName.isBlank() || !allowedExts.contains(ext)) {
+                throw new IllegalArgumentException("Unsupported image file type");
+            }
+
+            Path target = uploadRoot.resolve(safeName).normalize();
+            if (!target.startsWith(uploadRoot)) {
+                throw new SecurityException("Invalid upload path");
+            }
+
+            imageFile.transferTo(target.toFile());
+            finalImageUrl = "/uploads/" + safeName;
         }
 
         LocalDate exp = null;

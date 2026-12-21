@@ -1,28 +1,16 @@
 package com.example.ecommercewebapp.filter;
 
 import jakarta.servlet.*;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.util.Set;
 
 /**
- * VULNERABLE ON PURPOSE.
- *
- * "Protects" the admin HTML pages (/users, /products, /orders, /admin/**)
- * by checking an unsigned "role" cookie set at login. Two deliberate flaws:
- *
- *  1. The check trusts client-supplied state. Anyone can open devtools,
- *     set a cookie named "role" to "admin", and reload - no server-side
- *     session or signature is verified.
- *  2. It only guards the *page* routes. The JSON APIs those pages call
- *     (/api/users, /api/products, /api/orders, /api/analytics/**) are
- *     matched separately below and intentionally left unauthenticated,
- *     so the data is reachable directly with curl even without the
- *     cookie trick ("security enforced only in the UI").
+ * Enforces server-side session role verification for admin pages and admin APIs.
  */
 @Component
 public class AdminAccessFilter implements Filter {
@@ -38,29 +26,26 @@ public class AdminAccessFilter implements Filter {
         String path = request.getRequestURI();
 
         boolean isAdminPage = PROTECTED_PAGES.contains(path) || path.startsWith("/admin/");
+        boolean isAdminApi = path.startsWith("/api/users")
+                || path.startsWith("/api/orders")
+                || path.startsWith("/api/analytics");
 
-        if (isAdminPage) {
-            String role = readCookie(request, "role");
+        if (isAdminPage || isAdminApi) {
+            HttpSession session = request.getSession(false);
+            String role = (session != null) ? (String) session.getAttribute("role") : null;
             if (!"admin".equals(role)) {
-                response.sendRedirect("/login?error=" +
-                        java.net.URLEncoder.encode("Admin access required", "UTF-8"));
+                if (isAdminApi) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"Admin access required\"}");
+                } else {
+                    response.sendRedirect("/login?error=" +
+                            java.net.URLEncoder.encode("Admin access required", "UTF-8"));
+                }
                 return;
             }
         }
 
-        // Everything under /api/** (including /api/users, /api/orders,
-        // /api/products, /api/analytics/**) intentionally passes straight
-        // through with no check at all.
         chain.doFilter(req, res);
-    }
-
-    private String readCookie(HttpServletRequest request, String name) {
-        if (request.getCookies() == null) return null;
-        for (Cookie c : request.getCookies()) {
-            if (name.equals(c.getName())) {
-                return c.getValue();
-            }
-        }
-        return null;
     }
 }

@@ -34,7 +34,7 @@
         </div>
         <!-- Rendered unescaped: a search term containing markup/script runs
              here -> reflected XSS (e.g. ?q=<img src=x onerror=alert(1)>). -->
-        <p th:if="${searchTerm}" th:utext="'Showing results for: ' + ${searchTerm}"></p>
+        <p th:if="${searchTerm}" th:text="'Showing results for: ' + ${searchTerm}"></p>
     </div>
 
     <div id="grid" class="grid"></div>
@@ -78,11 +78,18 @@
             card.appendChild(img);
             const body = document.createElement('div');
             body.className = 'body';
-            body.innerHTML = `
-                <h3>${p.productName}</h3>
-                <div class="price">$${parseFloat(p.productPrice).toFixed(2)}</div>
-                <a href="/catalog/product?id=${p.id}" class="btn btn-outline" style="margin-top:8px; display:inline-block;">View</a>
-            `;
+            const title = document.createElement('h3');
+            title.textContent = p.productName ?? '';
+            const price = document.createElement('div');
+            price.className = 'price';
+            price.textContent = '$' + parseFloat(p.productPrice).toFixed(2);
+            const link = document.createElement('a');
+            link.href = '/catalog/product?id=' + encodeURIComponent(p.id);
+            link.className = 'btn btn-outline';
+            link.style.marginTop = '8px';
+            link.style.display = 'inline-block';
+            link.textContent = 'View';
+            body.append(title, price, link);
             card.appendChild(body);
             grid.appendChild(card);
         });

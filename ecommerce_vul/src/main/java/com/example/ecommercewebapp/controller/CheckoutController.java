@@ -87,64 +87,74 @@ public class CheckoutController {
     }
 
     @PostMapping("/checkout")
-    public String placeOrder(@RequestParam(required = false) String userId,
-                              @RequestParam String shippingName,
+    public String placeOrder(@RequestParam String shippingName,
                               @RequestParam(required = false) String shippingNotes,
-                              @RequestParam(required = false) String orderStatus, // mass assignment
-                              @RequestParam(required = false) String overrideTotal, // price tampering
                               HttpServletRequest request,
                               Model model) {
         HttpSession session = request.getSession(true);
-        if (session.getAttribute("userId") == null) {
+        Object sessionUserAttr = session.getAttribute("userId");
+        if (sessionUserAttr == null) {
             return "redirect:/login?next=/checkout";
         }
-        List<Map<String, Object>> items = cart(session);
 
-        if (items.isEmpty()) {
-            return "redirect:/checkout";
+        UUID effectiveUserId;
+        try {
+            effectiveUserId = UUID.fromString(sessionUserAttr.toString().trim());
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("error", "Invalid session user ID.");
+            return "checkout";
         }
 
-        // Fall back to the logged-in session user, but happily accept a
-        // different one if the request supplies it - no check that the
-        // caller is allowed to order "as" that user.
-        String effectiveUserId = (userId != null && !userId.isBlank())
-                ? userId
-                : (String) session.getAttribute("userId");
-
-        if (effectiveUserId == null) {
-            model.addAttribute("error", "No user context. Pass userId or log in.");
-            return "checkout";
+        List<Map<String, Object>> items = cart(session);
+        if (items.isEmpty()) {
+            return "redirect:/checkout";
         }
 
         List<String> createdOrderIds = new ArrayList<>();
 
         for (Map<String, Object> item : items) {
-            BigDecimal price = (BigDecimal) item.get("price");
-            BigDecimal discount = (BigDecimal) item.get("discount");
-            int qty = (Integer) item.get("quantity");
-            BigDecimal lineTotal = price.multiply(BigDecimal.valueOf(qty));
-            BigDecimal discounted = lineTotal.subtract(lineTotal.multiply(discount).divide(BigDecimal.valueOf(100)));
-
-            // overrideTotal lets the request simply dictate the final price,
-            // bypassing the computed amount entirely if present.
-            BigDecimal finalTotal = discounted;
-            if (overrideTotal != null && !overrideTotal.isBlank()) {
-                try {
-                    finalTotal = new BigDecimal(overrideTotal.trim());
-                } catch (NumberFormatException ignored) {
-                    // fall back to the computed total on garbage input
-                }
+            UUID productId;
+            try {
+                productId = UUID.fromString(String.valueOf(item.get("productId")).trim());
+            } catch (IllegalArgumentException e) {
+                model.addAttribute("error", "Invalid product ID in cart.");
+                return "checkout";
             }
 
-            String status = (orderStatus != null && !orderStatus.isBlank()) ? orderStatus : "Pending";
+            List<Map<String, Object>> productRows = jdbcTemplate.queryForList(
+                    "SELECT product_name, product_price, voucher_discount FROM products WHERE id = ?",
+                    productId);
+            if (productRows.isEmpty()) {
+                model.addAttribute("error", "One or more products in your cart no longer exist.");
+                return "checkout";
+            }
+
+            Map<String, Object> dbProduct = productRows.get(0);
+            String productName = String.valueOf(dbProduct.get("product_name"));
+            BigDecimal price = new BigDecimal(String.valueOf(dbProduct.get("product_price")));
+            BigDecimal discount = dbProduct.get("voucher_discount") != null
+                    ? new BigDecimal(String.valueOf(dbProduct.get("voucher_discount")))
+                    : BigDecimal.ZERO;
+            if (discount.compareTo(BigDecimal.ZERO) < 0 || discount.compareTo(BigDecimal.valueOf(100)) > 0) {
+                discount = BigDecimal.ZERO;
+            }
+
+            int qty = (Integer) item.get("quantity");
+            if (qty <= 0) {
+                model.addAttribute("error", "Invalid item quantity.");
+                return "checkout";
+            }
+
+            BigDecimal lineTotal = price.multiply(BigDecimal.valueOf(qty));
+            BigDecimal finalTotal = lineTotal.subtract(lineTotal.multiply(discount).divide(BigDecimal.valueOf(100)));
 
             UUID orderId = UUID.randomUUID();
             jdbcTemplate.update(
                     "INSERT INTO orders (id, user_id, product_id, name, product_name, products_bought, " +
                             "voucher_discount, product_price, quantity, total_price, order_date, order_status, shipping_notes) " +
-                            "VALUES (?, ?::uuid, ?::uuid, ?, ?, ?, ?, ?, ?, ?, now(), ?, ?)",
-                    orderId, effectiveUserId, item.get("productId"), shippingName, item.get("productName"),
-                    qty, discount, price, qty, finalTotal, status, shippingNotes);
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?, ?)",
+                    orderId, effectiveUserId, productId, shippingName, productName,
+                    qty, discount, price, qty, finalTotal, "Pending", shippingNotes);
             createdOrderIds.add(orderId.toString());
         }
 

@@ -51,29 +51,6 @@
                 <textarea name="shippingNotes" style="width:100%; padding:8px; margin-top:4px;" rows="3"
                           placeholder="e.g. leave at the gate"></textarea>
             </div>
-            <!--
-                These two fields exist to demonstrate real-world checkout
-                abuse: overrideTotal lets the client dictate the final price
-                outright, and userId lets the order be attributed to any
-                account id, not just whoever is logged in. Neither is
-                validated server-side. Leave them blank for a normal flow,
-                or set them to see the vulnerability.
-            -->
-            <details style="margin-bottom:12px;">
-                <summary style="cursor:pointer; color:#4f46e5;">Advanced (for testing)</summary>
-                <div style="margin-top:10px;">
-                    <label>Override total price</label>
-                    <input type="text" name="overrideTotal" style="width:100%; padding:8px; margin-top:4px;" placeholder="leave blank to use computed total">
-                </div>
-                <div style="margin-top:10px;">
-                    <label>Place order as user id</label>
-                    <input type="text" name="userId" style="width:100%; padding:8px; margin-top:4px;" placeholder="leave blank to use your session">
-                </div>
-                <div style="margin-top:10px;">
-                    <label>Order status</label>
-                    <input type="text" name="orderStatus" style="width:100%; padding:8px; margin-top:4px;" placeholder="leave blank for Pending">
-                </div>
-            </details>
             <button type="submit" class="btn btn-primary" style="width:100%;">Place Order</button>
         </form>
     </div>

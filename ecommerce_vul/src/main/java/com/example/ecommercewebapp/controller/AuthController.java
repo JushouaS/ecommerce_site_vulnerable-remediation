@@ -134,7 +134,6 @@ public class AuthController {
                            @RequestParam String password,
                            @RequestParam String name,
                            @RequestParam String lastname,
-                           @RequestParam(required = false) String role,
                            @RequestParam(required = false) String next,
                            Model model) {
         String effectiveRole = "user";

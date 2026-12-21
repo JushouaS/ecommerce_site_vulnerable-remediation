@@ -1,6 +1,7 @@
 package com.example.ecommercewebapp.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -164,18 +165,47 @@ public class CheckoutController {
         return "order-confirmation";
     }
 
-    // IDOR: any order, any user, no ownership check.
     @GetMapping("/order/{id}")
-    public String viewOrder(@PathVariable String id, Model model) {
+    public String viewOrder(@PathVariable String id,
+                            HttpServletRequest request,
+                            HttpServletResponse response,
+                            Model model) {
+        UUID orderId;
+        try {
+            orderId = UUID.fromString(id.trim());
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            model.addAttribute("error", "Invalid order ID.");
+            return "order-confirmation";
+        }
+
+        HttpSession session = request.getSession(false);
+        Object sessionUserAttr = (session != null) ? session.getAttribute("userId") : null;
+        if (sessionUserAttr == null) {
+            return "redirect:/login?next=/order/" + orderId;
+        }
+
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT o.id, o.product_name, o.quantity, o.total_price, o.order_status, " +
+                "SELECT o.id, o.user_id, o.product_name, o.quantity, o.total_price, o.order_status, " +
                         "o.shipping_notes, o.order_date, u.name, u.lastname, u.email_address " +
-                        "FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?::uuid", id);
+                        "FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?", orderId);
         if (rows.isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             model.addAttribute("error", "Order not found");
             return "order-confirmation";
         }
-        model.addAttribute("order", rows.get(0));
+
+        Map<String, Object> order = rows.get(0);
+        String ownerId = String.valueOf(order.get("user_id"));
+        String sessionUserId = sessionUserAttr.toString();
+        String role = String.valueOf(session.getAttribute("role"));
+        if (!ownerId.equals(sessionUserId) && !"admin".equals(role)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            model.addAttribute("error", "Access denied.");
+            return "order-confirmation";
+        }
+
+        model.addAttribute("order", order);
         return "order-confirmation";
     }
 }

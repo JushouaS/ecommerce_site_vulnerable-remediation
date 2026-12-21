@@ -20,9 +20,6 @@
                 <input type="text" name="username" style="width:100%; padding:8px; margin-top:4px;" required></div>
             <div style="margin-bottom: 12px;"><label>Password</label>
                 <input type="password" name="password" style="width:100%; padding:8px; margin-top:4px;" required></div>
-            <!-- Hidden but still a real, bound request parameter: the server
-                 trusts whatever "role" arrives here (mass assignment). -->
-            <input type="hidden" name="role" value="user">
             <input type="hidden" name="next" th:value="${next}">
             <button type="submit" class="btn btn-primary" style="width:100%;">Register</button>
         </form>

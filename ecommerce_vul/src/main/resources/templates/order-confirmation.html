@@ -23,10 +23,7 @@
         <ul><li th:each="id : ${orderIds}" th:text="${id}"></li></ul>
         <div th:if="${shippingNotes}">
             <p><strong>Delivery notes:</strong></p>
-            <!-- Rendered unescaped -> whatever HTML/JS was typed into the
-                 checkout notes field executes here, and again wherever
-                 else shippingNotes is displayed (e.g. admin Orders page). -->
-            <div th:utext="${shippingNotes}"></div>
+            <div th:text="${shippingNotes}"></div>
         </div>
     </div>
 
@@ -40,7 +37,7 @@
         <p><strong>Status:</strong> <span th:text="${order.order_status}"></span></p>
         <div th:if="${order.shipping_notes}">
             <p><strong>Delivery notes:</strong></p>
-            <div th:utext="${order.shipping_notes}"></div>
+            <div th:text="${order.shipping_notes}"></div>
         </div>
     </div>
 </div>
